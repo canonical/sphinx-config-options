@@ -126,15 +126,15 @@ class ConfigOption(ObjectDescription[ObjDescT]):
         tgroup += nodes.colspec(colwidth=3)
         rows: list[nodes.row] = []
 
-        # Add the key name again
-        row_node = nodes.row()
-        desc_entry = nodes.entry()
-        desc_entry += nodes.strong(text="Key: ")
-        val_entry = nodes.entry()
-        val_entry += nodes.literal(text=self.arguments[0])
-        row_node += desc_entry
-        row_node += val_entry
-        rows.append(row_node)
+        if self.env.config.config_options_show_key_row:
+            row_node = nodes.row()
+            desc_entry = nodes.entry()
+            desc_entry += nodes.strong(text="Key: ")
+            val_entry = nodes.entry()
+            val_entry += nodes.literal(text=self.arguments[0])
+            row_node += desc_entry
+            row_node += val_entry
+            rows.append(row_node)
 
         # Add the other fields
         for field in self.optional_fields:
@@ -150,10 +150,11 @@ class ConfigOption(ObjectDescription[ObjDescT]):
                 row_node += val_entry
                 rows.append(row_node)
 
-        tbody = nodes.tbody()
-        tbody.extend(rows)
-        tgroup += tbody
-        details += fields
+        if rows:
+            tbody = nodes.tbody()
+            tbody.extend(rows)
+            tgroup += tbody
+            details += fields
         self.state.nested_parse(self.content, self.content_offset, details)  # type: ignore[reportUnknownMemberType]
 
         # Create a new container node with the content

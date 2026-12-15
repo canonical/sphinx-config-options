@@ -40,6 +40,9 @@ except ImportError:  # pragma: no cover
 
 def _configure_options(app: Sphinx, config: Config) -> None:
     """Configure this application's directive before Docutils parses options."""
+    if not isinstance(config.config_options_show_key_row, bool):
+        raise ConfigError("config_options_show_key_row must be a boolean")
+
     fields = config.config_options_fields
     if fields is None:
         return
@@ -87,6 +90,9 @@ def setup(app: Sphinx) -> ExtensionMetadata:
     app.add_domain(ConfigDomain)
     app.add_config_value(
         "config_options_fields", default=None, rebuild="env", types=[dict, type(None)]
+    )
+    app.add_config_value(
+        "config_options_show_key_row", default=True, rebuild="env", types=[bool]
     )
     app.connect("config-inited", _configure_options)  # type: ignore[reportUnknownMemberType]
 
