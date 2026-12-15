@@ -16,10 +16,14 @@
 
 """Unit tests for sphinx-config-options extension."""
 
+from functools import partial
 from unittest.mock import Mock
 
 import pytest
 from docutils.statemachine import StringList
+from sphinx.errors import ConfigError
+from sphinx.events import EventManager
+from sphinx_config_options import setup
 from sphinx_config_options.directive import ConfigOption, parse_option
 
 
@@ -41,6 +45,7 @@ def mock_directive():
 
     # Configure the env mock
     env.docname = "test_doc"
+    env.config.config_options_show_key_row = True
     env.get_domain = Mock()
 
     # Mock state.nested_parse which is also called during directive execution
@@ -133,3 +138,42 @@ def test_config_option_optional_fields():
     actual_fields = set(ConfigOption.optional_fields.keys())
 
     assert expected_fields == actual_fields
+
+
+@pytest.fixture
+def extension_events():
+    """Register the extension's callbacks with a Sphinx event manager."""
+    app = Mock()
+    events = EventManager(app)
+    app.connect = partial(events.connect, priority=500)
+    setup(app)
+    return events
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        [],
+        {"shortdesc": "Summary"},
+        {"": "Empty"},
+        {"two words": "Space"},
+        {"name:": "Colon"},
+        {"Name": "Mixed case"},
+        {1: "Number"},
+        {"name": " "},
+        {"name": 1},
+    ],
+)
+def test_invalid_fields(extension_events, fields):
+    """Reject unusable field definitions before parsing documents."""
+    config = Mock(config_options_fields=fields, config_options_show_key_row=True)
+    with pytest.raises(ConfigError, match="config_options_fields"):
+        extension_events.emit("config-inited", config)
+
+
+def test_invalid_key_row(extension_events):
+    """A truthy string must not silently enable the Key row."""
+    with pytest.raises(ConfigError, match="config_options_show_key_row"):
+        extension_events.emit(
+            "config-inited", Mock(config_options_show_key_row="False")
+        )
