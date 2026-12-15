@@ -16,6 +16,7 @@
 
 """Contains the core elements of the sphinx-config-options extension."""
 
+from collections.abc import Callable
 from typing import TypeVar
 
 from docutils import nodes
@@ -46,6 +47,14 @@ def parse_option(obj: ObjectDescription[ObjDescT], option: str) -> nodes.inline:
     return new_node
 
 
+def option_spec_for(fields: dict[str, str]) -> dict[str, Callable[[str], str]]:
+    """Build the Docutils converters for the fields in display order."""
+    return {
+        "shortdesc": directives.unchanged_required,
+        **dict.fromkeys(fields, directives.unchanged),
+    }
+
+
 class ConfigOption(ObjectDescription[ObjDescT]):
     """Directive for documenting configuration options."""
 
@@ -66,20 +75,7 @@ class ConfigOption(ObjectDescription[ObjDescT]):
     required_arguments = 1
     optional_arguments = 1
     has_content = True
-    option_spec = {
-        "shortdesc": directives.unchanged_required,
-        "type": directives.unchanged,
-        "default": directives.unchanged,
-        "defaultdesc": directives.unchanged,
-        "initialvaluedesc": directives.unchanged,
-        "liveupdate": directives.unchanged,
-        "condition": directives.unchanged,
-        "readonly": directives.unchanged,
-        "resource": directives.unchanged,
-        "managed": directives.unchanged,
-        "required": directives.unchanged,
-        "scope": directives.unchanged,
-    }
+    option_spec = option_spec_for(optional_fields)
 
     def run(self) -> list[nodes.Node]:  # noqa: PLR0915
         """Execute the directive and return the generated nodes."""
