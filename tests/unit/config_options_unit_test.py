@@ -166,8 +166,37 @@ def extension_events():
 )
 def test_invalid_fields(extension_events, fields):
     """Reject unusable field definitions before parsing documents."""
-    config = Mock(config_options_fields=fields, config_options_show_key_row=True)
+    config = Mock(
+        config_options_fields=fields,
+        config_options_summary_field="shortdesc",
+        config_options_show_key_row=True,
+    )
     with pytest.raises(ConfigError, match="config_options_fields"):
+        extension_events.emit("config-inited", config)
+
+
+@pytest.mark.parametrize(
+    ("summary", "fields"),
+    [
+        (None, None),
+        (1, None),
+        ("", None),
+        ("two words", None),
+        ("Summary", None),
+        ("summary:", None),
+        ("type", None),
+        ("summary", {"summary": "Duplicate"}),
+        ("summary", {"shortdesc": "Old name"}),
+    ],
+)
+def test_invalid_summary_field(extension_events, summary, fields):
+    """Reject invalid names and collisions with default or custom fields."""
+    config = Mock(
+        config_options_summary_field=summary,
+        config_options_fields=fields,
+        config_options_show_key_row=True,
+    )
+    with pytest.raises(ConfigError, match="config_options_(summary_field|fields)"):
         extension_events.emit("config-inited", config)
 
 

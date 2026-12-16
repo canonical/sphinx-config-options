@@ -140,6 +140,67 @@ def build_options(srcdir, source, *, parallel=0, **settings):
 
 
 @pytest.mark.slow
+def test_configured_summary(tmp_path):
+    """Use a required summary and ordered metadata on the standard directive."""
+    page, warnings = build_options(
+        tmp_path / "summary",
+        """.. config:option:: audio/playback
+   :summary: Verify audio playback
+   :category_id: audio
+   :unit: job
+""",
+        config_options_summary_field="summary",
+        config_options_fields={"unit": "Unit type", "category_id": "Category ID"},
+        config_options_show_key_row=False,
+    )
+    assert not warnings
+    header = page.select(".basicinfo .shortdesc")[0]
+    assert header.get_text(strip=True) == "Verify audio playback"
+    assert [row.get_text(" ", strip=True) for row in page.select(".fields tr")] == [
+        "Unit type: job",
+        "Category ID: audio",
+    ]
+
+
+@pytest.mark.slow
+def test_summary_only_is_application_local(tmp_path):
+    """Renaming the summary alone preserves default fields and other apps."""
+    source = ".. config:option:: mode\n   :{}: Select a mode\n   :type: string\n"
+    custom = build_options(
+        tmp_path / "custom",
+        source.format("brief-description"),
+        config_options_summary_field="brief-description",
+    )
+    default = build_options(tmp_path / "default", source.format("shortdesc"))
+    for page, warnings in (custom, default):
+        assert not warnings
+        assert [row.get_text(" ", strip=True) for row in page.select(".fields tr")] == [
+            "Key: mode",
+            "Type: string",
+        ]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("options", "diagnostic"),
+    [
+        (":type: string", "No output was generated"),
+        (":shortdesc: Old", 'unknown option: "shortdesc"'),
+        (":summary: New\n   :shortdesc: Old", 'unknown option: "shortdesc"'),
+    ],
+)
+def test_summary_is_required_without_alias(tmp_path, options, diagnostic):
+    """Only the configured field can supply the description."""
+    page, warnings = build_options(
+        tmp_path / "invalid",
+        f".. config:option:: mode\n   {options}\n",
+        config_options_summary_field="summary",
+    )
+    assert diagnostic in warnings
+    assert not page.select(".configoption")
+
+
+@pytest.mark.slow
 def test_fields_are_application_local(tmp_path):
     """Custom names, labels and order must not change the next application's defaults."""
     custom, warnings = build_options(

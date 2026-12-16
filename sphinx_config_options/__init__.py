@@ -16,6 +16,7 @@
 
 """Adds the extension's domain and static resources to Sphinx."""
 
+import re
 from typing import cast
 
 from sphinx.application import Sphinx
@@ -43,17 +44,36 @@ def _configure_options(app: Sphinx, config: Config) -> None:
     if not isinstance(config.config_options_show_key_row, bool):
         raise ConfigError("config_options_show_key_row must be a boolean")
 
+    summary = config.config_options_summary_field
+    if (
+        not isinstance(summary, str)
+        or summary != summary.lower()
+        or not re.fullmatch(r"[\w.-]+", summary)
+    ):
+        raise ConfigError(
+            "config_options_summary_field must be a non-empty name using "
+            "lowercase letters, digits, underscores, dots or hyphens"
+        )
+
     fields = config.config_options_fields
-    if fields is None:
+    if fields is None and summary == ConfigOption.summary_field:
         return
-    if not isinstance(fields, dict):
+    if fields is None:
+        labels = ConfigOption.optional_fields
+    elif isinstance(fields, dict):
+        labels = _validate_fields(cast(dict[object, object], fields))
+    else:
         raise ConfigError("config_options_fields must be a dictionary or None")
 
-    labels = _validate_fields(cast(dict[object, object], fields))
+    if summary in labels:
+        raise ConfigError(
+            f"config_options_summary_field {summary!r} conflicts with an optional field"
+        )
 
     class ConfiguredOption(ConfigOption[ObjDescT]):
+        summary_field = summary
         optional_fields = labels
-        option_spec = option_spec_for(optional_fields)
+        option_spec = option_spec_for(optional_fields, summary_field)
 
     # Let Sphinx report a conflict rather than replace another extension's directive.
     app.add_directive_to_domain("config", "option", ConfiguredOption, override=False)
@@ -88,6 +108,12 @@ def _validate_fields(fields: dict[object, object]) -> dict[str, str]:
 def setup(app: Sphinx) -> ExtensionMetadata:
     """Set up the sphinx-config-options extension."""
     app.add_domain(ConfigDomain)
+    app.add_config_value(
+        "config_options_summary_field",
+        default=ConfigOption.summary_field,
+        rebuild="env",
+        types=[str],
+    )
     app.add_config_value(
         "config_options_fields", default=None, rebuild="env", types=[dict, type(None)]
     )

@@ -47,10 +47,12 @@ def parse_option(obj: ObjectDescription[ObjDescT], option: str) -> nodes.inline:
     return new_node
 
 
-def option_spec_for(fields: dict[str, str]) -> dict[str, Callable[[str], str]]:
+def option_spec_for(
+    fields: dict[str, str], summary_field: str
+) -> dict[str, Callable[[str], str]]:
     """Build the Docutils converters for the fields in display order."""
     return {
-        "shortdesc": directives.unchanged_required,
+        summary_field: directives.unchanged_required,
         **dict.fromkeys(fields, directives.unchanged),
     }
 
@@ -75,7 +77,8 @@ class ConfigOption(ObjectDescription[ObjDescT]):
     required_arguments = 1
     optional_arguments = 1
     has_content = True
-    option_spec = option_spec_for(optional_fields)
+    summary_field = "shortdesc"
+    option_spec = option_spec_for(optional_fields, summary_field)
 
     def run(self) -> list[nodes.Node]:  # noqa: PLR0915
         """Execute the directive and return the generated nodes."""
@@ -91,14 +94,14 @@ class ConfigOption(ObjectDescription[ObjDescT]):
         key += nodes.literal(text=self.arguments[0])
         key["classes"].append("key")
 
-        if "shortdesc" not in self.options:
+        if self.summary_field not in self.options:
             Logger.warning(
                 f"The option fields for the {self.arguments[0]} option could not be parsed. "
                 "No output was generated."
             )
             return []
 
-        short_desc = parse_option(self, self.options["shortdesc"])
+        short_desc = parse_option(self, self.options[self.summary_field])
         short_desc["classes"].append("shortdesc")
 
         anchor = nodes.inline()
