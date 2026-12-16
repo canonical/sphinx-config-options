@@ -94,8 +94,6 @@ def _validate_fields(fields: dict[object, object]) -> dict[str, str]:
                 f"Invalid config_options_fields name {name!r}: expected a lowercase "
                 "string without whitespace or colons"
             )
-        if name == "shortdesc":
-            raise ConfigError("config_options_fields cannot redefine shortdesc")
         if not isinstance(label, str) or not label.strip():
             raise ConfigError(
                 f"config_options_fields label for {name!r} must be a non-empty string"

@@ -102,6 +102,7 @@ class ConfigOption(ObjectDescription[ObjDescT]):
             return []
 
         short_desc = parse_option(self, self.options[self.summary_field])
+        # Stable CSS class, independent of the configured summary field name.
         short_desc["classes"].append("shortdesc")
 
         anchor = nodes.inline()

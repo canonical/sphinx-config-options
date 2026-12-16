@@ -154,7 +154,6 @@ def extension_events():
     "fields",
     [
         [],
-        {"shortdesc": "Summary"},
         {"": "Empty"},
         {"two words": "Space"},
         {"name:": "Colon"},
@@ -186,7 +185,7 @@ def test_invalid_fields(extension_events, fields):
         ("summary:", None),
         ("type", None),
         ("summary", {"summary": "Duplicate"}),
-        ("summary", {"shortdesc": "Old name"}),
+        ("shortdesc", {"shortdesc": "Duplicate"}),
     ],
 )
 def test_invalid_summary_field(extension_events, summary, fields):
