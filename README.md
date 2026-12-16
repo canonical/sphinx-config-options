@@ -3,6 +3,11 @@
 sphinx-config-options adds functionality to Sphinx that allows documenting configuration
 options with rich metadata and cross-referencing capabilities.
 
+The `config:option` directive comes with a [default set of fields](#supported-option-fields).
+You can also [customize the fields](#customize-option-fields) to rename the
+required description field and choose which optional fields appear, their
+labels, and their order.
+
 ## Basic usage
 
 ### Documenting configuration options
@@ -67,7 +72,7 @@ extensions = [
 
 ## Supported option fields
 
-The extension supports the following metadata fields for configuration options:
+By default, the extension supports the following metadata fields:
 
 - `shortdesc` (required): Brief description of the option
 - `type`: Data type (string, boolean, integer, etc.)
@@ -84,6 +89,49 @@ The extension supports the following metadata fields for configuration options:
 
 For more examples, see:
 https://linuxcontainers.org/lxd/docs/latest/networks/config_options_cheat_sheet.
+
+## Customize option fields
+
+Existing projects need no configuration changes. You can set each of these
+values independently in `conf.py`:
+
+- `config_options_summary_field` (`str`, default `"shortdesc"`): Names the
+  required short-description field. A new name replaces `shortdesc` rather
+  than adding an alias. The header keeps the `shortdesc` CSS class.
+- `config_options_fields` (`dict[str, str]` or `None`, default `None`):
+  Maps optional field names to display labels. A custom mapping **replaces**
+  the default optional fields. Fields appear in the order you define them in
+  `conf.py`, regardless of their order in the directive. Use `None` to keep
+  the defaults or `{}` to disable all optional fields.
+- `config_options_show_key_row` (`bool`, default `True`): Controls whether the
+  expanded table repeats the option key. The key stays visible in the header.
+
+Field names must be non-empty and lowercase. For the required field, use only
+letters, digits, underscores, dots or hyphens. Optional field names cannot
+contain whitespace or colons, or match the configured required field name.
+Display labels must be non-blank strings.
+
+For example, to document a USB detection test:
+
+```python
+config_options_summary_field = "summary"
+config_options_fields = {
+    "category": "Category ID",
+    "status": "Status",
+}
+config_options_show_key_row = False
+```
+
+```rst
+.. config:option:: usb/detect
+   :summary: Display USB devices attached to the system
+   :status: Required
+   :category: usb
+```
+
+This requires `:summary:` and displays **Category ID** before **Status**,
+without a Key row. In this example, both
+`:shortdesc:` and `:type:` produce an unknown option error.
 
 ## Community and support
 
