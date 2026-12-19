@@ -16,6 +16,7 @@
 
 """Contains the core elements of the sphinx-config-options extension."""
 
+from collections.abc import Callable
 from typing import TypeVar
 
 from docutils import nodes
@@ -46,6 +47,16 @@ def parse_option(obj: ObjectDescription[ObjDescT], option: str) -> nodes.inline:
     return new_node
 
 
+def option_spec_for(
+    fields: dict[str, str], summary_field: str
+) -> dict[str, Callable[[str], str]]:
+    """Build the Docutils converters for the fields in display order."""
+    return {
+        summary_field: directives.unchanged_required,
+        **dict.fromkeys(fields, directives.unchanged),
+    }
+
+
 class ConfigOption(ObjectDescription[ObjDescT]):
     """Directive for documenting configuration options."""
 
@@ -66,20 +77,8 @@ class ConfigOption(ObjectDescription[ObjDescT]):
     required_arguments = 1
     optional_arguments = 1
     has_content = True
-    option_spec = {
-        "shortdesc": directives.unchanged_required,
-        "type": directives.unchanged,
-        "default": directives.unchanged,
-        "defaultdesc": directives.unchanged,
-        "initialvaluedesc": directives.unchanged,
-        "liveupdate": directives.unchanged,
-        "condition": directives.unchanged,
-        "readonly": directives.unchanged,
-        "resource": directives.unchanged,
-        "managed": directives.unchanged,
-        "required": directives.unchanged,
-        "scope": directives.unchanged,
-    }
+    summary_field = "shortdesc"
+    option_spec = option_spec_for(optional_fields, summary_field)
 
     def run(self) -> list[nodes.Node]:  # noqa: PLR0915
         """Execute the directive and return the generated nodes."""
@@ -95,14 +94,15 @@ class ConfigOption(ObjectDescription[ObjDescT]):
         key += nodes.literal(text=self.arguments[0])
         key["classes"].append("key")
 
-        if "shortdesc" not in self.options:
+        if self.summary_field not in self.options:
             Logger.warning(
                 f"The option fields for the {self.arguments[0]} option could not be parsed. "
                 "No output was generated."
             )
             return []
 
-        short_desc = parse_option(self, self.options["shortdesc"])
+        short_desc = parse_option(self, self.options[self.summary_field])
+        # Stable CSS class, independent of the configured summary field name.
         short_desc["classes"].append("shortdesc")
 
         anchor = nodes.inline()
@@ -130,15 +130,15 @@ class ConfigOption(ObjectDescription[ObjDescT]):
         tgroup += nodes.colspec(colwidth=3)
         rows: list[nodes.row] = []
 
-        # Add the key name again
-        row_node = nodes.row()
-        desc_entry = nodes.entry()
-        desc_entry += nodes.strong(text="Key: ")
-        val_entry = nodes.entry()
-        val_entry += nodes.literal(text=self.arguments[0])
-        row_node += desc_entry
-        row_node += val_entry
-        rows.append(row_node)
+        if self.env.config.config_options_show_key_row:
+            row_node = nodes.row()
+            desc_entry = nodes.entry()
+            desc_entry += nodes.strong(text="Key: ")
+            val_entry = nodes.entry()
+            val_entry += nodes.literal(text=self.arguments[0])
+            row_node += desc_entry
+            row_node += val_entry
+            rows.append(row_node)
 
         # Add the other fields
         for field in self.optional_fields:
@@ -154,10 +154,11 @@ class ConfigOption(ObjectDescription[ObjDescT]):
                 row_node += val_entry
                 rows.append(row_node)
 
-        tbody = nodes.tbody()
-        tbody.extend(rows)
-        tgroup += tbody
-        details += fields
+        if rows:
+            tbody = nodes.tbody()
+            tbody.extend(rows)
+            tgroup += tbody
+            details += fields
         self.state.nested_parse(self.content, self.content_offset, details)  # type: ignore[reportUnknownMemberType]
 
         # Create a new container node with the content
